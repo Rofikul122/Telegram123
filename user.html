@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>User Panel</title>
+  <script type="module">
+    // Firebase SDK Import
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
+    import { getFirestore, collection, getDocs, addDoc, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+    import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
+
+    // Firebase Config (replace with yours)
+    const firebaseConfig = {
+  apiKey: "AIzaSyAWg8AzbCG8xH0ksV5He4ijDxLHVuiRXJo",
+  authDomain: "tm-mini-app.firebaseapp.com",
+  projectId: "tm-mini-app",
+  storageBucket: "tm-mini-app.firebasestorage.app",
+  messagingSenderId: "865433378323",
+  appId: "1:865433378323:web:111822150253bd3342a9e6",
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    let currentUser = null;
+
+    async function loginUser() {
+      try {
+        const res = await signInWithEmailAndPassword(auth, "test@test.com", "123456");
+        currentUser = res.user;
+        loadTasks();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function loadTasks() {
+      const taskList = document.getElementById("tasks");
+      taskList.innerHTML = "";
+      const querySnapshot = await getDocs(collection(db, "tasks"));
+      querySnapshot.forEach((docSnap) => {
+        const task = docSnap.data();
+        const div = document.createElement("div");
+        div.innerHTML = `
+          <p>${task.title} - Reward: ${task.reward} coins</p>
+          <button onclick="completeTask('${docSnap.id}', ${task.reward})">Complete</button>
+        `;
+        taskList.appendChild(div);
+      });
+    }
+
+    window.completeTask = async function (taskId, reward) {
+      if (!currentUser) return;
+      const userRef = doc(db, "users", currentUser.uid);
+      await updateDoc(userRef, { coins: reward });
+      alert(`You earned ${reward} coins!`);
+    };
+
+    window.requestWithdraw = async function () {
+      if (!currentUser) return;
+      await addDoc(collection(db, "withdraws"), {
+        uid: currentUser.uid,
+        amount: 10,
+        status: "pending",
+        method: "Bkash",
+        date: new Date().toISOString()
+      });
+      alert("Withdraw request sent!");
+    };
+
+    window.onload = loginUser;
+  </script>
+</head>
+<body>
+  <h1>📱 User Panel</h1>
+  <div id="tasks"></div>
+  <button onclick="requestWithdraw()">💸 Request Withdraw</button>
+</body>
+</html>
